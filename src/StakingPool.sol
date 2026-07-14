@@ -14,7 +14,7 @@ contract StakingPool is Ownable, ReentrancyGuard {
    IERC20 private rewardToken;
    IERC20 private stakedToken;
 
-   uint256 public accumaletedRewardPerShare;
+   uint256 public accumulatedRewardPerShare;
    uint256 public rewardStartBlock;
    uint256 public rewardEndBlock;
    uint256 public rewardPerBlock;
@@ -45,5 +45,59 @@ contract StakingPool is Ownable, ReentrancyGuard {
       lastRewardBlock = rewardStartBlock;
    }
 
-   
+   function deposit(uint256 amount) external {
+      UserInfo storage user = userInfo[msg.sender];
+      _updatePoolRewards();
+      _payPendingRewards(user, msg.sender);
+      _increasedStake(user, msg.sender, amount);
+
+      user.rewardPerSharePaid = (user.amount * accumulatedRewardPerShare) / PRECISION_FACTOR;
+   }
+
+   function _updatePoolRewards() internal {
+      if(block.number <= lastRewardBlock) {
+         return;
+      }
+      if(totalShareAmount == 0) {
+         lastRewardBlock = block.number;
+         return;
+      }
+
+      uint256 reward = rewardPerBlock * _getRewardBlockCount(lastRewardBlock, block.number);
+      accumulatedRewardPerShare += reward * PRECISION_FACTOR / totalShareAmount;
+      lastRewardBlock = block.number;
+   }
+
+   function _getRewardBlockCount(uint256 from, uint256 to) internal view returns(uint256) {
+      if(to <= rewardEndBlock) {
+         return to - from;
+      } else if (from >= rewardEndBlock) {
+         return 0;
+      } else {
+         rewardEndBlock - from;
+      }
+   }
+
+   function _payPendingRewards(UserInfo storage user, address account) internal {
+      if (user.amount == 0) {
+         return;
+      }
+
+      uint256 pendingReward = (user.amount * accumulatedRewardPerShare) / PRECISION_FACTOR - user.rewardPerSharePaid;
+
+      if (pendingReward > 0) {
+         rewardToken.safeTransfer(account, pendingReward);
+      }
+
+   }
+
+   function _increasedStake(UserInfo storage user, address account, uint256 amount) internal {
+      if (amount == 0) {
+         return;
+      }
+      user.amount += amount;
+      totalShareAmount += amount;
+      stakedToken.safeTransferFrom(account, address(this), amount);
+   }
+
 }
