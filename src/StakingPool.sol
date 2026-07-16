@@ -33,7 +33,7 @@ contract StakingPool is Ownable, ReentrancyGuard {
       stakedToken = IERC20(tokenConfig.stakedToken);
       rewardToken = IERC20(tokenConfig.rewardToken);
 
-      rewardPerBlock = rewardConfig.rewardPerBlack;
+      rewardPerBlock = rewardConfig.rewardPerBlock;
       rewardStartBlock = rewardConfig.rewardStartBlock;
 
       rewardEndBlock = rewardConfig.rewardEndBlock;
@@ -100,4 +100,46 @@ contract StakingPool is Ownable, ReentrancyGuard {
       stakedToken.safeTransferFrom(account, address(this), amount);
    }
 
+   function withdraw(uint256 amount) external {
+      UserInfo storage user = userInfo[msg.sender];
+      _updatePoolRewards();
+      _payPendingRewards(user, msg.sender);
+      _decreaseStake(user, msg.sender, amount);
+   }
+
+   function _decreaseStake(UserInfo storage user, address account, uint256 amount) internal {
+      if (amount > user.amount) {
+         return;
+      }
+      user.amount -= amount;
+      totalShareAmount -= amount;
+      stakedToken.safeTransfer(account, amount);
+   }
+
+   function stopRewards() external onlyOwner {
+      rewardEndBlock = block.number;
+   }
+
+   function updateRewardPerBlock(uint256 newRewardPerBlock) external onlyOwner {
+      require(block.number >= rewardStartBlock, "Staking has not started");
+      rewardPerBlock = newRewardPerBlock;
+   }
+
+   function updateRewardStartBlock(uint256 newRewardStartBlock) external onlyOwner {
+      rewardStartBlock = newRewardStartBlock;
+   }
+
+   function updateRewardEndBlock(uint256 newRewardEndBlock) external onlyOwner {
+      rewardEndBlock = newRewardEndBlock;
+   }
+
+   function withdrawWrongStakedTokens(address wrongTokenAddress, address to, uint256 amount) external onlyOwner {
+      require(wrongTokenAddress != address(stakedToken), "Cannot withdraw Staked Tokens");
+      require(wrongTokenAddress != address(rewardToken), "Cannot withdraw Reward Tokens");
+      IERC20(wrongTokenAddress).safeTransfer(to, amount);
+   }
+
+   function getTotalShareAmount() external view returns(uint256) {
+      return totalShareAmount;
+   }
 }
