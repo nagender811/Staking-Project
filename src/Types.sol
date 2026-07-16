@@ -8,7 +8,7 @@ struct TokenConfig {
 }
 
 struct RewardConfig {
-    uint256 rewardPerBlack;
+    uint256 rewardPerBlock;
     uint256 rewardStartBlock;
     uint256 rewardEndBlock;
 }
